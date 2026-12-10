@@ -53,8 +53,8 @@ class HayaiTtsService : TextToSpeechService() {
         // For the currently selected voice, derive these from its first
         // language tag. Defaults to eng/USA so the framework treats the engine
         // as English-capable when no synthesis has run yet.
-        val voice = runtimeOrNull()?.listAvailableVoices()?.firstOrNull { it.voiceId == lastSelectedVoiceId }
-        val tag = voice?.languages?.firstOrNull() ?: "en-US"
+        val voice = runtimeOrNull()?.listAvailableVoices()?.firstOrNull { it.voiceId == parseVoiceName(lastSelectedVoiceId).first }
+        val tag = voice?.languages?.firstOrNull { it.equals("ko-KR", true) || it.equals("ko", true) } ?: voice?.languages?.firstOrNull() ?: "ko-KR"
         val locale = parseLocale(tag)
         return arrayOf(locale.isO3Language.ifEmpty { "eng" }, runCatching { locale.isO3Country }.getOrDefault("USA"), "")
     }
@@ -65,7 +65,7 @@ class HayaiTtsService : TextToSpeechService() {
             if (voice.speakers.size > 1) {
                 voice.speakers.map { speaker ->
                     val voiceName = "${voice.voiceId}#${speaker.id}#${speaker.name}"
-                    val locale = parseLocale(voice.languages.firstOrNull() ?: "en-US")
+                    val locale = parseLocale(voice.languages.firstOrNull { it.equals("ko-KR", true) || it.equals("ko", true) } ?: voice.languages.firstOrNull() ?: "en-US")
                     Voice(
                         voiceName,
                         locale,
@@ -253,7 +253,7 @@ class HayaiTtsService : TextToSpeechService() {
 
     private fun InstalledVoice.matchesLanguage(lang: String?): Boolean {
         if (lang.isNullOrEmpty()) return false
-        val target = parseLocale(lang).language
+        val target = if (lang.equals("kor", true)) "ko" else parseLocale(lang).language
         if (target.isEmpty()) return false
         return languages.any { parseLocale(it).language.equals(target, ignoreCase = true) }
     }
@@ -270,7 +270,7 @@ class HayaiTtsService : TextToSpeechService() {
         val locale = runCatching {
             val builder = Locale.Builder()
             // Try alpha-2 first; if the input is alpha-3, Locale.forLanguageTag handles it.
-            val candidate = Locale.forLanguageTag(lang)
+            val candidate = Locale.forLanguageTag(if (lang.equals("kor", true)) "ko" else lang)
             if (candidate.language.isEmpty()) {
                 builder.setLanguage(lang.lowercase()).build()
             } else {
@@ -281,7 +281,7 @@ class HayaiTtsService : TextToSpeechService() {
             runCatching {
                 Locale.Builder()
                     .setLanguage(locale.language)
-                    .setRegion(country)
+                    .setRegion(if (country.equals("KOR", true)) "KR" else country)
                     .build()
             }.getOrDefault(locale)
         } else locale
