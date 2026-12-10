@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">HayaiTTS</string>
+    <string name="app_name">NovelTTS</string>
 
     <string name="library_empty_title">설치된 음성이 없습니다</string>
     <string name="library_empty_subtitle">카탈로그에서 오프라인 뉴럴 음성을 받아 보세요</string>
