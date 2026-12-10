@@ -10,6 +10,7 @@ import co.touchlab.kermit.Logger
 import dev.ahmedmohamed.hayaitts.data.playground.VoiceTuning
 import dev.ahmedmohamed.hayaitts.data.playground.VoiceTuningRepository
 import dev.ahmedmohamed.hayaitts.data.voices.parseLocale
+import dev.ahmedmohamed.hayaitts.domain.model.ModelFamily
 import dev.ahmedmohamed.hayaitts.domain.model.InstalledVoice
 import dev.ahmedmohamed.hayaitts.domain.repo.SettingsRepository
 import kotlinx.coroutines.flow.first
@@ -202,7 +203,7 @@ class HayaiTtsService : TextToSpeechService() {
                 voiceId = voice.voiceId,
                 text = text,
                 sid = sid,
-                speed = speed,
+                speed = if (voice.family == ModelFamily.SUPERTONIC) 1f else speed,
                 pitch = tuning.pitch,
                 lengthScale = tuning.lengthScale,
                 noiseScale = tuning.noiseScale,
@@ -212,6 +213,7 @@ class HayaiTtsService : TextToSpeechService() {
         } catch (t: Throwable) {
             log.e(t) { "sherpa-onnx synthesis failed" }
             callback.error()
+            callback.done()
             return
         }
 
@@ -220,7 +222,12 @@ class HayaiTtsService : TextToSpeechService() {
             return
         }
 
-        streamPcm(callback, output.samples)
+        val samples = if (voice.family == ModelFamily.SUPERTONIC) {
+            NovelTempo.adjust(output.samples, output.sampleRate, speed)
+        } else output.samples
+        if (samples.isEmpty() || !streamPcm(callback, samples)) {
+            if (!stopRequested) callback.error(TextToSpeech.ERROR_OUTPUT)
+        }
         callback.done()
     }
 
@@ -286,8 +293,9 @@ class HayaiTtsService : TextToSpeechService() {
      * and stream them through [SynthesisCallback.audioAvailable] in chunks no
      * larger than [SynthesisCallback.maxBufferSize].
      */
-    private fun streamPcm(callback: SynthesisCallback, samples: FloatArray) {
-        val maxBufferBytes = callback.maxBufferSize.coerceAtLeast(BYTES_PER_SAMPLE * 64)
+    private fun streamPcm(callback: SynthesisCallback, samples: FloatArray): Boolean {
+        val maxBufferBytes = callback.maxBufferSize
+        if (maxBufferBytes < BYTES_PER_SAMPLE) return false
         val chunkBytes = (maxBufferBytes and 0x7FFFFFFE)
         val samplesPerChunk = chunkBytes / BYTES_PER_SAMPLE
         val buffer = ByteArray(chunkBytes)
@@ -308,9 +316,10 @@ class HayaiTtsService : TextToSpeechService() {
                 buffer[writeIdx + 1] = ((clamped shr 8) and 0xFF).toByte()
                 writeIdx += 2
             }
-            if (callback.audioAvailable(buffer, 0, writeIdx) != TextToSpeech.SUCCESS) return
+            if (callback.audioAvailable(buffer, 0, writeIdx) != TextToSpeech.SUCCESS) return false
             sampleCursor += take
         }
+        return sampleCursor == samples.size
     }
 
     private companion object {
