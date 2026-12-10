@@ -28,10 +28,10 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.ahmedmohamed.hayaitts"
+        applicationId = "com.squeeze85.noveltts"
         minSdk = 26
         targetSdk = 36
-        versionCode = 204
+        versionCode = 1
         // `HAYAITTS_VERSION_NAME` is exported by the release workflow as the
         // git tag (`v2.0.0`, `v2.0.0-b3`, or `r142`) so the installed APK's
         // `BuildConfig.VERSION_NAME` matches the release the user downloaded.
@@ -42,7 +42,7 @@ android {
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
             ?.removePrefix("v")
-            ?: "2.5.1"
+            ?: "0.1.0"
 
         // Room schema export. KSP picks this up via the `room` argument and
         // writes JSON snapshots of each entity into app/schemas/. Schemas are
